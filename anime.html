@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Anime Time Tracker</title>
+<meta name="claude:search" content="A tracker that estimates how long anime series take to finish. Enter episodes, minutes per episode and episodes watched to see total and remaining time.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef0fb;--card:#fff;--ink:#1d1b3a;--line:#c9cbe8;--accent:#5b46c9;--on:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#16152b;--card:#222040;--ink:#eeecff;--line:#45427a;--accent:#b3a4ff;--on:#16152b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#16152b;--card:#222040;--ink:#eeecff;--line:#45427a;--accent:#b3a4ff;--on:#16152b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Outfit,system-ui,sans-serif}
+main{max-width:34rem;margin:auto;padding:2rem 1rem}
+h1{margin:0 0 .25rem}
+#total{font-size:2.5rem;font-weight:600;color:var(--accent);margin:1rem 0}
+form,li{background:var(--card);border-radius:12px;padding:1rem}
+form{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;align-items:end}
+label{display:grid;gap:.25rem;font-size:.85rem}
+.wide{grid-column:1/-1}
+input,button{font:inherit;color:inherit;width:100%;min-width:0;padding:.5rem;border:1px solid var(--line);border-radius:8px;background:transparent}
+button{background:var(--accent);color:var(--on);border:0;font-weight:600;cursor:pointer}
+ul{list-style:none;padding:0;display:grid;gap:.75rem}
+li{display:flex;justify-content:space-between;gap:1rem;align-items:center;overflow-wrap:anywhere}
+li button{width:auto;background:transparent;color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<a href="index.html" style="color:var(--accent)">Back to home</a>
+<h1>Anime Time Tracker</h1>
+<div>Time left across your list</div>
+<div id="total">0h 0m</div>
+<form id="f">
+<label class="wide">Anime<input id="n" required></label>
+<label>Episodes<input id="e" type="number" min="1" required></label>
+<label>Minutes each<input id="m" type="number" min="1" value="24" required></label>
+<label>Watched<input id="w" type="number" min="0" value="0" required></label>
+<button class="wide">Add anime</button>
+</form>
+<ul id="list"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let items=[];
+try{items=JSON.parse(localStorage.getItem('anime'))||[]}catch(x){}
+const time=t=>`${Math.floor(t/60)}h ${Math.round(t%60)}m`;
+const left=a=>Math.max(a.e-a.w,0)*a.m;
+function draw(){
+  $('total').textContent=time(items.reduce((s,a)=>s+left(a),0));
+  $('list').replaceChildren(...items.map((a,i)=>{
+    const li=document.createElement('li'),d=document.createElement('div'),b=document.createElement('button');
+    const name=document.createElement('strong'),info=document.createElement('div');
+    name.textContent=a.n;
+    info.textContent=`${time(left(a))} left of ${time(a.e*a.m)} (${a.w}/${a.e} episodes)`;
+    d.append(name,info);
+    b.textContent='Remove';
+    b.onclick=()=>{items.splice(i,1);save()};
+    li.append(d,b);
+    return li;
+  }));
+}
+function save(){try{localStorage.setItem('anime',JSON.stringify(items))}catch(x){}draw()}
+$('f').onsubmit=ev=>{
+  ev.preventDefault();
+  items.push({n:$('n').value,e:+$('e').value,m:+$('m').value,w:+$('w').value});
+  ev.target.reset();
+  save();
+};
+draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site editor</title>
+<style>
+  body { max-width:620px; margin:auto; padding:24px 16px 100px; background:#111118; color:#eee; font-family:system-ui,sans-serif; }
+  label { display:block; margin:10px 0; }
+  input, textarea, button { font:inherit; color:inherit; background:#1d1d28; border:1px solid #444458; border-radius:8px; padding:8px; }
+  input[type=text], textarea { display:block; width:100%; box-sizing:border-box; }
+  .box { border:1px solid #333344; border-radius:12px; padding:12px; margin:12px 0; }
+  .box img { width:48px; height:48px; object-fit:contain; vertical-align:middle; margin-right:8px; }
+  button { cursor:pointer; }
+  #publish { background:#5b46c9; font-weight:600; }
+</style>
+</head>
+<body>
+  <h1>Site editor</h1>
+  <p>Change things, then press <b>Save to GitHub</b> at the bottom.</p>
+  <div id="form"></div>
+  <div class="box" id="gh">
+    <h2>Save straight to GitHub</h2>
+    <label>GitHub username<input type="text" id="owner"></label>
+    <label>Repository name<input type="text" id="repo" placeholder="yourname.github.io"></label>
+    <label>Access token (never show this on stream)<input type="password" id="token" autocomplete="off"></label>
+    <button id="publish">Save to GitHub</button> <span id="note" role="status"></span>
+  </div>
+  <button id="save">Save as a file instead</button>
+<script src="js/config.js"></script>
+<script>
+const form = document.getElementById("form");
+function el(tag, props = {}, parent = form) {
+  const node = Object.assign(document.createElement(tag), props);
+  parent.append(node);
+  return node;
+}
+function text(parent, title, obj, key, multi) {
+  const label = el("label", { textContent: title }, parent);
+  const input = el(multi ? "textarea" : "input", multi ? { rows: 3 } : { type: "text" }, label);
+  input.value = multi ? obj[key].join("\n") : obj[key] || "";
+  input.oninput = () => obj[key] = multi ? input.value.split("\n").filter(Boolean) : input.value;
+}
+function picture(parent, title, obj, key) {
+  const row = el("label", { textContent: title + " " }, parent);
+  const preview = el("img", { alt: "" }, row);
+  const input = el("input", { type: "file", accept: "image/*" }, row);
+  const clear = el("button", { type: "button", textContent: "Remove picture" }, row);
+  const show = () => { preview.hidden = clear.hidden = !obj[key]; if (obj[key]) preview.src = obj[key]; };
+  input.onchange = () => {
+    const file = input.files[0];
+    if (!file) return;
+    if (file.size > 3e6) return alert("That picture is over 3 MB. Please pick a smaller one.");
+    const reader = new FileReader();
+    reader.onload = () => { obj[key] = reader.result; obj.white = false; show(); };
+    reader.readAsDataURL(file);
+  };
+  clear.onclick = e => { e.preventDefault(); obj[key] = ""; input.value = ""; show(); };
+  show();
+}
+function list(title, items, isLink) {
+  el("h2", { textContent: title });
+  const holder = el("div");
+  const draw = () => {
+    holder.replaceChildren();
+    items.forEach((item, i) => {
+      const box = el("div", { className: "box" }, holder);
+      text(box, "Name", item, "label");
+      if (isLink) text(box, "Link", item, "link");
+      text(box, "Backup emoji (shows if there is no picture)", item, "icon");
+      picture(box, "Picture", item, "image");
+      el("button", { textContent: "Delete", onclick: () => { items.splice(i, 1); draw(); } }, box);
+    });
+    el("button", { textContent: "+ Add", onclick: () => { items.push({ label: "New", icon: "⭐", image: "", link: isLink ? "https://" : "" }); draw(); } }, holder);
+  };
+  draw();
+}
+
+if (typeof config === "undefined") {
+  form.textContent = "js/config.js could not be loaded. It may have a typo. Replace it with the one from the zip.";
+  document.getElementById("save").hidden = document.getElementById("gh").hidden = true;
+} else {
+  el("h2", { textContent: "Profile" });
+  text(form, "Name", config, "name");
+  text(form, "Location", config, "location");
+  text(form, "Bio (one line each)", config, "bio", true);
+  text(form, "Discord ID", config, "discordId");
+  picture(form, "Profile picture", config, "avatar");
+  picture(form, "Page background", config, "backgroundImage");
+  config.cardBadges ||= [];
+  list("Badges under your name", config.badges, false);
+  list("Badges on the Discord card", config.cardBadges, false);
+  list("Link icons", config.apps, true);
+
+  const $ = id => document.getElementById(id);
+  // Remembers the username and repository only, never the token
+  for (const id of ["owner", "repo"]) {
+    try { $(id).value = localStorage.getItem(id) || ""; } catch (e) {}
+    $(id).onchange = () => { try { localStorage.setItem(id, $(id).value); } catch (e) {} };
+  }
+  $("publish").onclick = async () => {
+    const owner = $("owner").value.trim(), repo = $("repo").value.trim(), token = $("token").value.trim();
+    if (!owner || !repo || !token) return $("note").textContent = "Fill in all three boxes first.";
+    $("publish").disabled = true;
+    $("note").textContent = "Saving...";
+    try {
+      const url = `https://api.github.com/repos/${owner}/${repo}/contents/js/config.js`;
+      const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" };
+      const old = await fetch(url, { headers, cache: "no-store" });
+      if (!old.ok) throw new Error(old.status);
+      const { sha } = await old.json();
+      const bytes = new TextEncoder().encode("const config = " + JSON.stringify(config, null, 2) + ";\n");
+      let binary = "";
+      for (const b of bytes) binary += String.fromCharCode(b);
+      const res = await fetch(url, { method: "PUT", headers, body: JSON.stringify({ message: "Update site settings", content: btoa(binary), sha }) });
+      if (!res.ok) throw new Error(res.status);
+      $("note").textContent = "Saved! Your site updates in a few minutes.";
+    } catch (e) {
+      $("note").textContent = "Could not save (" + e.message + "). Check the names, token and that js/config.js is uploaded.";
+    }
+    $("publish").disabled = false;
+  };
+
+  document.getElementById("save").onclick = async () => {
+    const code = "const config = " + JSON.stringify(config, null, 2) + ";\n";
+    try {
+      if (window.showSaveFilePicker) {
+        const handle = await showSaveFilePicker({ suggestedName: "config.js" });
+        const out = await handle.createWritable();
+        await out.write(code); await out.close();
+        alert("Saved. Now refresh your website.");
+        return;
+      }
+    } catch (e) { if (e.name === "AbortError") return; }
+    el("a", { href: URL.createObjectURL(new Blob([code])), download: "config.js" }, document.body).click();
+  };
+}
+</script>
+</body>
+</html>

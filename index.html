@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <video id="video" muted loop playsinline hidden></video>
+  <div id="bg"></div>
+  <canvas id="fx"></canvas>
+  <button id="enter"></button>
+  <main id="card">
+    <div class="pic"><img id="avatar" alt="" hidden><span id="dot" hidden></span></div>
+    <h1 id="name"></h1>
+    <div id="badges"></div>
+    <p id="bio"></p>
+    <div id="location"></div>
+    <div id="presence"><video id="plate" autoplay muted loop playsinline hidden></video><div class="face"><img id="face" alt="" hidden><img id="deco" alt="" hidden></div><div class="who"><div><strong id="user"></strong> <span id="tags"></span></div><div id="status"></div></div><img id="art" alt="" hidden></div>
+    <nav id="apps"></nav>
+    <nav id="buttons"></nav>
+  </main>
+  <div id="views">👁 <span id="count">…</span></div>
+  <div id="sound" hidden><button id="mute">🔊</button><input id="vol" type="range" min="0" max="1" step="0.05" aria-label="Volume"></div>
+  <audio id="music" loop></audio>
+  <script src="js/config.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
